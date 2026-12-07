@@ -1,0 +1,46 @@
+output_dir: ./output
+
+asr:
+  engine: whisper             # whisper (mlx-whisper, best for CN+EN) | funasr (CN-focused)
+  language: zh
+  whisper_model: mlx-community/whisper-large-v3-turbo
+  hotwords_file: null         # hotwords.txt
+  auto_glossary: true         # Auto-extract English/Chinese terms from title + slide OCR
+  remove_fillers: true
+  vad_max_segment_sec: 20
+
+vision:
+  fps: 2.0
+  sensitivity: mid            # low | mid | high; explicit overrides below take precedence
+  roi: null                   # [x, y, w, h] in 0..1 ratios
+  masks: []                   # [[x, y, w, h], ...] in 0..1 ratios
+  ocr: true                   # Local Apple Vision OCR on extracted keyframes
+  image_format: jpg           # jpg | webp | png
+  image_quality: 90
+  max_width: 1920
+  # Optional explicit overrides (null = use sensitivity preset)
+  t_change: null
+  t_still: 0.01
+  t_slide: null
+  stable_secs: null
+  dynamic_secs: 15.0
+  dynamic_min_interval: 30.0
+  min_gap: 2.0
+  dhash_revisit_threshold: 6
+  dhash_slide_threshold: 12
+  build_update: null
+
+render:
+  show_timestamps_default: true
+  embed_images: false
+  show_revisits: true
+  max_paragraph_chars: 300
+  paragraph_gap_sec: 2.0
+
+llm:
+  enabled: false                              # Enable via --llm or set true here
+  base_url: https://api.openai.com/v1         # Any OpenAI-compatible API (OpenAI / DeepSeek / Qwen / Ollama)
+  api_key_env: OPENAI_API_KEY                 # Env var name holding the API key
+  model: gpt-4o-mini                          # e.g. gpt-4o-mini, deepseek-chat, qwen-plus
+  batch_size: 25                              # Segments per proofreading request
+  timeout_sec: 60.0

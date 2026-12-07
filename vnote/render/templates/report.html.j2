@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ session.title }} - VNote</title>
+  <style>
+    :root {
+      --bg: #f8f9fb;
+      --surface: #ffffff;
+      --text: #1f2328;
+      --muted: #656d76;
+      --border: #e5e8ec;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --ts-bg: #eef2f7;
+      --ts-text: #475569;
+      --highlight: #fef08a;
+      --radius: 12px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      line-height: 1.8;
+      font-size: 16px;
+    }
+
+    /* Sticky Top Toolbar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-badge {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.4px;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-weight: 600;
+      font-size: 15px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 48vw;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-box input {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 13px;
+      width: 210px;
+      outline: none;
+      background: var(--bg);
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .search-box input:focus {
+      border-color: var(--accent);
+      background: #fff;
+    }
+
+    .search-count {
+      font-size: 12px;
+      color: var(--muted);
+      margin-left: 6px;
+      min-width: 48px;
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .toggle-label input {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Page Grid */
+    .layout {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 260px minmax(0, 860px);
+      gap: 28px;
+      align-items: start;
+      justify-content: center;
+    }
+
+    /* Sidebar TOC */
+    .sidebar {
+      position: sticky;
+      top: 72px;
+      max-height: calc(100vh - 96px);
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .sidebar-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 0 0 12px 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .toc-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .toc-item {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      transition: transform 0.12s, border-color 0.12s;
+      background: #fff;
+    }
+
+    .toc-item:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .toc-item img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background: #111827;
+    }
+
+    .toc-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Main Content */
+    .article {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 36px 44px;
+      box-shadow: var(--shadow);
+    }
+
+    .doc-header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+      margin-bottom: 28px;
+    }
+
+    .doc-header h1 {
+      margin: 0 0 12px 0;
+      font-size: 26px;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .meta-row span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Slide Cards */
+    .slide-card {
+      margin: 26px 0 18px 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #0f172a;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+      scroll-margin-top: 84px;
+    }
+
+    .slide-card img {
+      display: block;
+      width: 100%;
+      height: auto;
+      cursor: zoom-in;
+    }
+
+    .slide-caption {
+      background: #f8fafc;
+      border-top: 1px solid var(--border);
+      padding: 8px 14px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .slide-tag {
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+
+    /* Transcript Paragraphs */
+    .transcript-para {
+      margin: 14px 0;
+      text-align: justify;
+    }
+
+    .sentence {
+      display: inline;
+    }
+
+    .ts-badge {
+      display: none;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: var(--ts-text);
+      background: var(--ts-bg);
+      padding: 1px 5px;
+      border-radius: 4px;
+      margin-right: 4px;
+      margin-left: 2px;
+      vertical-align: 1px;
+      user-select: none;
+    }
+
+    body.show-ts .ts-badge {
+      display: inline-block;
+    }
+
+    .notice-pill {
+      margin: 14px 0;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: #f3f4f6;
+      color: var(--muted);
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .notice-pill a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    mark.search-hit {
+      background: var(--highlight);
+      color: inherit;
+      padding: 0 2px;
+      border-radius: 3px;
+    }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.9);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox img {
+      max-width: 92vw;
+      max-height: 82vh;
+      border-radius: 8px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .lightbox-bar {
+      margin-top: 14px;
+      color: #e2e8f0;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .lightbox-btn {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 6px;
+      padding: 5px 12px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .lightbox-btn:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    @media (max-width: 980px) {
+      .layout {
+        grid-template-columns: 1fr;
+        padding: 14px;
+      }
+      .sidebar {
+        display: none;
+      }
+      .article {
+        padding: 22px 18px;
+      }
+    }
+
+    @media print {
+      .topbar, .sidebar, .lightbox { display: none !important; }
+      body { background: #fff; }
+      .layout { display: block; padding: 0; max-width: none; }
+      .article { border: none; box-shadow: none; padding: 0; }
+      .slide-card { break-inside: avoid; page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="{{ 'show-ts' if show_timestamps_default else '' }}">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">VNote</span>
+      <span class="brand-title" title="{{ session.title }}">{{ session.title }}</span>
+    </div>
+    <div class="controls">
+      <div class="search-box">
+        <input id="searchInput" type="search" placeholder="搜索逐字稿关键词..." />
+        <span id="searchCount" class="search-count"></span>
+      </div>
+      <label class="toggle-label">
+        <input id="tsToggle" type="checkbox" {{ 'checked' if show_timestamps_default else '' }} />
+        <span>显示时间戳</span>
+      </label>
+    </div>
+  </header>
+
+  <div class="layout">
+    {% if toc_items %}
+    <aside class="sidebar">
+      <div class="sidebar-title">
+        <span>关键帧目录</span>
+        <span>{{ slide_count }} 张</span>
+      </div>
+      <div class="toc-list">
+        {% for item in toc_items %}
+        <a class="toc-item" href="#slide-{{ item.id }}">
+          <img src="{{ item.src }}" alt="截图 #{{ item.num }}" loading="lazy" />
+          <div class="toc-meta">
+            <span>#{{ item.num }}</span>
+            <span>{{ item.ts }}</span>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+    </aside>
+    {% endif %}
+
+    <main class="article" id="articleContent">
+      <div class="doc-header">
+        <h1>{{ session.title }}</h1>
+        <div class="meta-row">
+          <span>时长：{{ duration_str }}</span>
+          <span>关键帧：{{ slide_count }} 张</span>
+          <span>逐字稿：{{ segment_count }} 句</span>
+          <span>生成时间：{{ created_str }}</span>
+        </div>
+      </div>
+
+      {% for block in blocks %}
+        {% if block.kind == "screenshot" %}
+          <figure class="slide-card" id="slide-{{ block.data.id }}">
+            <img
+              class="zoomable-slide"
+              src="{{ block.data.src }}"
+              alt="关键帧 #{{ block.data.num }} ({{ block.data.ts }})"
+              data-index="{{ loop.index0 }}"
+              data-caption="关键帧 #{{ block.data.num }} · {{ block.data.ts }}"
+              loading="lazy"
+            />
+            <figcaption class="slide-caption">
+              <span>关键帧 #{{ block.data.num }} · 时间 {{ block.data.ts }}</span>
+              <span class="slide-tag">
+                {% if block.data.reason == "build_update" %}渐进页更新{% elif block.data.reason == "dynamic" %}动态画面{% else %}新画面{% endif %}
+              </span>
+            </figcaption>
+          </figure>
+        {% elif block.kind == "revisit" %}
+          <div>
+            <span class="notice-pill">
+              ↩ [{{ block.data.ts }}] 回到 <a href="#slide-{{ block.data.target_id }}">关键帧 #{{ block.data.target_id }}</a>
+            </span>
+          </div>
+        {% elif block.kind == "skipped" %}
+          <div>
+            <span class="notice-pill">⏭ 跳过区间 {{ block.data.start_ts }} – {{ block.data.end_ts }}</span>
+          </div>
+        {% elif block.kind == "paragraph" %}
+          <p class="transcript-para">
+            {% for sent in block.data.sentences -%}
+              <span class="sentence"><span class="ts-badge">[{{ sent.ts }}]</span><span class="sent-text">{{ sent.text }}</span></span>
+            {%- endfor %}
+          </p>
+        {% endif %}
+      {% endfor %}
+    </main>
+  </div>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+    <img id="lightboxImg" src="" alt="" />
+    <div class="lightbox-bar">
+      <button class="lightbox-btn" id="lbPrev" type="button">← 上一张</button>
+      <span id="lightboxCaption"></span>
+      <button class="lightbox-btn" id="lbNext" type="button">下一张 →</button>
+      <button class="lightbox-btn" id="lbClose" type="button">关闭 (Esc)</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // 1. Timestamp toggle persisted in localStorage
+      const STORAGE_KEY = "vnote_show_timestamps";
+      const tsToggle = document.getElementById("tsToggle");
+      const savedPref = localStorage.getItem(STORAGE_KEY);
+      if (savedPref !== null) {
+        const show = savedPref === "1";
+        document.body.classList.toggle("show-ts", show);
+        tsToggle.checked = show;
+      }
+      tsToggle.addEventListener("change", () => {
+        document.body.classList.toggle("show-ts", tsToggle.checked);
+        localStorage.setItem(STORAGE_KEY, tsToggle.checked ? "1" : "0");
+      });
+
+      // 2. Lightbox viewer
+      const slides = Array.from(document.querySelectorAll(".zoomable-slide"));
+      const lb = document.getElementById("lightbox");
+      const lbImg = document.getElementById("lightboxImg");
+      const lbCap = document.getElementById("lightboxCaption");
+      let currentIdx = -1;
+
+      function openLightbox(idx) {
+        if (idx < 0 || idx >= slides.length) return;
+        currentIdx = idx;
+        lbImg.src = slides[idx].src;
+        lbCap.textContent = slides[idx].dataset.caption + ` (${idx + 1}/${slides.length})`;
+        lb.classList.add("open");
+      }
+
+      function closeLightbox() {
+        lb.classList.remove("open");
+        currentIdx = -1;
+      }
+
+      slides.forEach((img, idx) => {
+        img.addEventListener("click", () => openLightbox(idx));
+      });
+      document.getElementById("lbPrev").addEventListener("click", () => openLightbox((currentIdx - 1 + slides.length) % slides.length));
+      document.getElementById("lbNext").addEventListener("click", () => openLightbox((currentIdx + 1) % slides.length));
+      document.getElementById("lbClose").addEventListener("click", closeLightbox);
+      lb.addEventListener("click", (e) => { if (e.target === lb) closeLightbox(); });
+
+      document.addEventListener("keydown", (e) => {
+        if (!lb.classList.contains("open")) return;
+        if (e.key === "Escape") closeLightbox();
+        else if (e.key === "ArrowLeft") openLightbox((currentIdx - 1 + slides.length) % slides.length);
+        else if (e.key === "ArrowRight") openLightbox((currentIdx + 1) % slides.length);
+      });
+
+      // 3. Full-text search & highlight
+      const searchInput = document.getElementById("searchInput");
+      const searchCount = document.getElementById("searchCount");
+      const sentNodes = Array.from(document.querySelectorAll(".sent-text"));
+      const origTexts = sentNodes.map((n) => n.textContent);
+
+      function escapeRegExp(s) {
+        return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      }
+
+      searchInput.addEventListener("input", () => {
+        const q = searchInput.value.trim();
+        let hits = 0;
+        let firstHit = null;
+        if (!q) {
+          sentNodes.forEach((n, i) => { n.textContent = origTexts[i]; });
+          searchCount.textContent = "";
+          return;
+        }
+        const re = new RegExp(escapeRegExp(q), "gi");
+        sentNodes.forEach((n, i) => {
+          const text = origTexts[i];
+          if (re.test(text)) {
+            re.lastIndex = 0;
+            const frag = document.createDocumentFragment();
+            let last = 0;
+            let m;
+            while ((m = re.exec(text)) !== null) {
+              if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+              const mark = document.createElement("mark");
+              mark.className = "search-hit";
+              mark.textContent = m[0];
+              frag.appendChild(mark);
+              if (!firstHit) firstHit = mark;
+              hits++;
+              last = m.index + m[0].length;
+            }
+            if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+            n.textContent = "";
+            n.appendChild(frag);
+          } else {
+            n.textContent = text;
+          }
+        });
+        searchCount.textContent = hits ? `${hits} 处` : "无匹配";
+        if (firstHit) firstHit.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    })();
+  </script>
+</body>
+</html>
